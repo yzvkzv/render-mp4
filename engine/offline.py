@@ -12,81 +12,103 @@ def _gradient(size, top, bottom):
     return im
 
 def _draw_scene(path, idx, total, w=720, h=1280):
-    # Original procedural anime-style illustration; no external model or asset.
-    im=_gradient((w,h),(112,190,224),(245,211,160))
+    # Draw at the full 9:16 master canvas first; resize only after composition.
+    # This prevents fixed-coordinate artwork from being clipped at render resolution.
+    W, H = 720, 1280
+    im=_gradient((W,H),(112,190,224),(245,211,160))
     d=ImageDraw.Draw(im,"RGBA")
-    # warm sun and atmospheric clouds
-    d.ellipse((500,100,625,225),fill=(255,232,166,210))
-    for cx,cy,scale in [(140,190,1),(400,270,.7),(610,350,.55)]:
+    # Sun, soft clouds and layered green foothills.
+    d.ellipse((520,105,635,220),fill=(255,232,166,220))
+    for cx,cy,scale in [(130,205,1),(390,275,.72),(610,345,.55)]:
         d.ellipse((cx-75*scale,cy-22*scale,cx+75*scale,cy+25*scale),fill=(255,255,255,105))
         d.ellipse((cx-40*scale,cy-38*scale,cx+45*scale,cy+25*scale),fill=(255,255,255,100))
-    # layered foothills
     d.polygon([(0,610),(0,490),(100,390),(210,500),(330,340),(470,500),(590,385),(720,510),(720,690)],fill=(72,126,105,255))
     d.polygon([(0,690),(100,550),(225,625),(370,480),(510,625),(650,520),(720,590),(720,760)],fill=(48,105,83,255))
-    # distant tree texture
-    for x in range(0,w,34):
+    for x in range(0,W,34):
         y=565+int(18*math.sin(x*.04))
         d.ellipse((x-24,y-45,x+24,y+20),fill=(39,104,75,150))
-    # river and banks
+    # River, visible banks and stones.
     d.polygon([(0,730),(720,680),(720,1280),(0,1280)],fill=(69,151,166,255))
     d.polygon([(0,690),(210,710),(350,790),(300,900),(0,865)],fill=(95,126,76,255))
     d.polygon([(720,670),(560,730),(490,820),(570,920),(720,900)],fill=(102,133,78,255))
-    # water glints
     for j in range(34):
-        x=(j*83+idx*29)%w; y=770+(j*47)%470
-        d.line((x,y,x+35+(j%4)*10,y-2),fill=(193,232,219,115),width=3)
-    # tree at left
+        x=(j*83+idx*29)%W; y=770+(j*47)%470
+        d.line((x,y,x+35+(j%4)*10,y-2),fill=(193,232,219,135),width=3)
+    for x,y,r in [(115,835,28),(225,890,18),(445,825,24),(625,940,30),(330,1040,20)]:
+        d.ellipse((x-r,y-r*.45,x+r,y+r*.45),fill=(125,139,126,255),outline=(70,91,82,255),width=3)
+    # Tree framing the scene.
     d.rectangle((52,390,90,760),fill=(86,64,43,255))
     for cx,cy,r in [(55,405,88),(115,445,76),(35,495,66),(120,535,62)]:
         d.ellipse((cx-r,cy-r,cx+r,cy+r),fill=(43,111,70,245))
-    # Raka position, consistent silhouette, activity varies by scene
-    x=365; ground=790
-    # legs
-    d.line((x-12,ground+100,x-28,ground+205),fill=(42,48,57,255),width=27)
-    d.line((x+17,ground+100,x+35,ground+205),fill=(42,48,57,255),width=27)
-    d.ellipse((x-56,ground+190,x-10,ground+215),fill=(52,44,38,255))
-    d.ellipse((x+12,ground+190,x+60,ground+215),fill=(52,44,38,255))
-    # torso and neck/head
-    d.rounded_rectangle((x-48,ground-15,x+48,ground+125),radius=25,fill=(35,78,118,255))
-    d.rectangle((x-14,ground-45,x+16,ground-5),fill=(190,132,94,255))
-    d.ellipse((x-42,ground-112,x+43,ground-32),fill=(206,151,111,255))
-    d.pieslice((x-48,ground-125,x+47,ground-40),180,360,fill=(32, thirty if False else 35, 32,255))
-    # face details
-    d.ellipse((x-23,ground-77,x-15,ground-69),fill=(35,35,35,255))
-    d.ellipse((x+15,ground-77,x+23,ground-69),fill=(35,35,35,255))
-    d.arc((x-12,ground-72,x+13,ground-49),10,160,fill=(110,55,45,255),width=3)
-    # fishing rod and line, action changes as fish caught
-    rod_end=(x+215,ground-250 if idx<3 else ground-170)
-    d.line((x+30,ground-10,x+95,ground-150),fill=(83,55,34,255),width=8)
-    d.line((x+95,ground-150,rod_end[0],rod_end[1]),fill=(48,48,42,255),width=4)
-    d.line((rod_end[0],rod_end[1],rod_end[0]+40,900),fill=(245,239,215,210),width=2)
-    # bucket on shore; fish count visibly grows
-    bx,by=540,840
-    d.polygon([(bx,by),(bx+95,by),(bx+82,by+105),(bx+12,by+105)],fill=(105,105,105,255),outline=(45,55,58,255))
-    d.arc((bx,by-12,bx+95,by+18),180,360,fill=(220,220,210,255),width=6)
-    for k in range(max(1,min(5,idx-1))):
-        fx=bx+16+(k%3)*25; fy=by+5-(k//3)*22
-        d.ellipse((fx,fy,fx+28,fy+13),fill=(210,169,104,255))
-        d.polygon([(fx+25,fy+6),(fx+39,fy-3),(fx+39,fy+15)],fill=(190,145,83,255))
-        d.ellipse((fx+5,fy+3,fx+8,fy+6),fill=(25,25,25,255))
-    # splash / fish action in later scenes
-    if idx in (2,3,4,5):
-        sx=rod_end[0]+35; sy=890
-        d.arc((sx-45,sy-35,sx+45,sy+35),190,350,fill=(230,255,245,240),width=6)
-        d.ellipse((sx-20,sy-8,sx+20,sy+8),fill=(205,164,101,255))
-    # foreground grasses
-    for j in range(50):
-        gx=(j*47)%w; gy=900+(j*29)%370
+    # Story beats change the staging so each keyframe communicates a new action.
+    beat=(idx-1)%8
+    if beat==0: # wide establishing shot; Raka is small in the landscape
+        x,ground=430,800; scale=.78
+    elif beat in (1,2,3):
+        x,ground=365,790; scale=1.0
+    elif beat in (4,5):
+        x,ground=335,790; scale=1.08
+    else:
+        x,ground=390,790; scale=.94
+    # Raka's full silhouette: head, torso, legs and sandals all stay inside frame.
+    def pt(a,b): return (int(x+a*scale),int(ground+b*scale))
+    skin=(206,151,111,255); dark=(35,35,35,255)
+    # legs and feet
+    d.line((*pt(-12,100),*pt(-28,205)),fill=(42,48,57,255),width=int(27*scale))
+    d.line((*pt(17,100),*pt(35,205)),fill=(42,48,57,255),width=int(27*scale))
+    d.ellipse((*pt(-56,190),*pt(-10,215)),fill=(52,44,38,255))
+    d.ellipse((*pt(12,190),*pt(60,215)),fill=(52,44,38,255))
+    d.rounded_rectangle((*pt(-48,-15),*pt(48,125)),radius=int(25*scale),fill=(35,78,118,255))
+    d.rectangle((*pt(-14,-45),*pt(16,-5)),fill=skin)
+    d.ellipse((*pt(-42,-112),*pt(43,-32)),fill=skin)
+    d.pieslice((*pt(-48,-125),*pt(47,-40)),180,360,fill=(32,35,32,255))
+    d.ellipse((*pt(-23,-77),*pt(-15,-69)),fill=dark); d.ellipse((*pt(15,-77),*pt(23,-69)),fill=dark)
+    d.arc((*pt(-12,-72),*pt(13,-49)),10,160,fill=(110,55,45,255),width=3)
+    # Fishing rod and line; actions evolve from preparing to casting and landing a fish.
+    if beat==1: # baiting hook
+        d.line((*pt(28,5),*pt(105,-35)),fill=(83,55,34,255),width=8)
+        d.ellipse((*pt(90,-44),*pt(108,-26)),fill=(204,137,72,255))
+    elif beat==2: # casting
+        d.line((*pt(28,5),*pt(100,-150)),fill=(83,55,34,255),width=8)
+        d.line((*pt(100,-150),*pt(300,-205)),fill=(48,48,42,255),width=4)
+        d.line((*pt(300,-205),*pt(330,105)),fill=(245,239,215,220),width=2)
+    elif beat in (4,5): # pulling a fish
+        d.line((*pt(28,5),*pt(100,-150)),fill=(83,55,34,255),width=8)
+        d.line((*pt(100,-150),*pt(260,-245)),fill=(48,48,42,255),width=5)
+        d.line((*pt(260,-245),*pt(310,90)),fill=(245,239,215,220),width=2)
+    else:
+        d.line((*pt(28,5),*pt(95,-150)),fill=(83,55,34,255),width=8)
+        d.line((*pt(95,-150),*pt(265,-210)),fill=(48,48,42,255),width=4)
+        d.line((*pt(265,-210),*pt(305,100)),fill=(245,239,215,220),width=2)
+    # Bucket and fish accumulation, fully inside the image.
+    bx,by=(545,865) if beat!=7 else (510,850)
+    d.polygon([(bx,by),(bx+105,by),(bx+92,by+118),(bx+13,by+118)],fill=(105,105,105,255),outline=(45,55,58,255))
+    d.arc((bx,by-12,bx+105,by+18),180,360,fill=(220,220,210,255),width=6)
+    fish_count=[0,0,0,1,1,2,4,5][beat]
+    for k in range(fish_count):
+        fx=bx+12+(k%3)*29; fy=by+8-(k//3)*23
+        d.ellipse((fx,fy,fx+29,fy+14),fill=(210,169,104,255))
+        d.polygon((fx+26,fy+7,fx+41,fy-2,fx+41,fy+16),fill=(190,145,83,255))
+        d.ellipse((fx+6,fy+4,fx+9,fy+7),fill=(25,25,25,255))
+    if beat in (4,5,6):
+        sx,sy=515,900
+        d.arc((sx-55,sy-48,sx+55,sy+42),190,350,fill=(230,255,245,245),width=7)
+        d.ellipse((sx-22,sy-10,sx+22,sy+10),fill=(205,164,101,255))
+        for ox,oy in [(0,-35),(-35,-5),(35,-15)]:
+            d.line((sx+ox,sy+oy,sx+ox-8,sy+oy-18),fill=(230,255,255,230),width=4)
+    # Foreground grass frames the bottom without covering Raka's feet or bucket.
+    for j in range(42):
+        gx=(j*47)%W; gy=1080+(j*29)%170
         d.line((gx,gy,gx-8+(j%17),gy-30-(j%23)),fill=(47,99,62,220),width=3)
-    # subtle film grain and vignette
-    im=im.filter(ImageFilter.GaussianBlur(0.25))
+    im=im.filter(ImageFilter.GaussianBlur(0.2))
+    if (w,h)!=(W,H): im=im.resize((w,h),Image.Resampling.LANCZOS)
     im.save(path)
 
 def make_offline_assets(script, cfg, out):
     folder=Path(out)/"scenes"; folder.mkdir(parents=True,exist_ok=True)
     for s in script["scenes"]:
         n=s["number"]; img=folder/f"scene_{n:03d}.png"
-        if not img.exists(): _draw_scene(img,n,len(script["scenes"]),cfg["width"]//2,cfg["height"]//2)
+        _draw_scene(img,n,len(script["scenes"]),cfg["width"]//2,cfg["height"]//2)
         s["narration"] = s.get("narration","")
     return script
 
