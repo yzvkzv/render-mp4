@@ -108,11 +108,25 @@ def offline_screenplay(brief, duration, language, count):
           "narration":narr,"visual_description":title,"camera_motion":["slow_push_in","pan_left","pan_right","drift_forward"][i%4],"mood":"hangat"})
     return {"title":"Raka dan Sungai Penuh Ikan","logline":"Petualangan memancing Raka di sungai kaki bukit.","character_bible":"Raka, pemuda Indonesia berambut hitam pendek, kemeja biru tua, celana gelap dan sandal; konsisten di semua adegan.","scenes":scenes}
 
-def create_offline_voice(scenes_dir, scenes, output):
-    # eSpeak NG is optional; video still renders if Indonesian voice is unavailable.
+def create_offline_voice(scenes_dir, scenes, output, custom_voice_dir=None):
+    # Optional manually generated dialogue from Text-2-Speech can override each scene.
+    # Accepted files: input/voice/scene_001.wav or scene_001.mp3 (one mixed clip per scene).
     files=[]
+    custom_voice_dir=Path(custom_voice_dir) if custom_voice_dir else None
     for s in scenes:
-        target=Path(scenes_dir)/f"scene_{s['number']:03d}.wav"
+        number=s["number"]
+        target=Path(scenes_dir)/f"scene_{number:03d}.wav"
+        custom=None
+        if custom_voice_dir:
+            for ext in (".wav",".mp3",".m4a",".ogg"):
+                candidate=custom_voice_dir/f"scene_{number:03d}{ext}"
+                if candidate.exists() and candidate.stat().st_size>0:
+                    custom=candidate
+                    break
+        if custom:
+            subprocess.run(["ffmpeg","-y","-i",str(custom),"-ar","24000","-ac","1",str(target)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
+            files.append(target)
+            continue
         if target.exists(): files.append(target); continue
         try:
             subprocess.run(["espeak-ng","-v","id","-s","145","-w",str(target),s["narration"]],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -121,6 +135,6 @@ def create_offline_voice(scenes_dir, scenes, output):
             return None
     if not files: return None
     listing=Path(output).parent/"voice_concat.txt"
-    listing.write_text("".join(f"file '{p.resolve()}'\n" for p in files))
+    listing.write_text("".join(f"file '{p.resolve()}'\\n" for p in files))
     subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listing),"-ar","24000","-ac","1",str(output)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
     return output
