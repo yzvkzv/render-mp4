@@ -24,7 +24,7 @@ def main():
         script=offline_screenplay(brief,cfg["duration_seconds"],a.language,count)
         script=make_offline_assets(script,cfg,out)
         voice=out/"narration.wav"
-        voice_path=create_offline_voice(scenes_dir,script["scenes"],voice)
+        voice_path=create_offline_voice(scenes_dir,script["scenes"],voice,ROOT/"input"/"voice")
         if not voice_path: print("Indonesian eSpeak voice unavailable; continuing with ambient soundtrack only.",flush=True)
     else:
         from .api import Client
