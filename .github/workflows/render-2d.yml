@@ -1,4 +1,8 @@
-name: Render 2D (Oyen)
+name: Render 2D Animation Fast
+
+# Render animasi HTML (canvas) jadi MP4 pakai headless Chrome + CDP screencast.
+# Tanpa Playwright / Puppeteer -> setup ~5 detik, bukan download browser 150MB.
+# Simpan file ini sebagai .github/workflows/render-2d.yml
 
 on:
   workflow_dispatch:
@@ -8,9 +12,9 @@ on:
         required: true
         default: 'animasi-oyen.html'
       duration:
-        description: 'Durasi detik (kosong = baca window.__DURATION__ dari HTML)'
-        required: false
-        default: ''
+        description: 'Durasi (detik)'
+        required: true
+        default: '10'
       fps:
         description: 'FPS'
         required: true
@@ -24,78 +28,64 @@ on:
         required: true
         default: '1920'
       name:
-        description: 'Nama output (tanpa .mp4)'
+        description: 'Nama file output (tanpa .mp4)'
         required: true
         default: 'oyen'
   push:
     branches: [main]
     paths:
       - '.github/workflows/render-2d.yml'
-      - 'animasi-oyen.html'
       - 'scripts/render-2d.mjs'
-
-concurrency:
-  group: render-2d-${{ github.ref }}
-  cancel-in-progress: true
+      - 'animasi-oyen.html'
 
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Install ffmpeg + Chromium
+      - name: Cek ffmpeg & Chrome (sudah ada di runner)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg chromium-browser || sudo apt-get install -y -qq ffmpeg chromium
-          which chromium chromium-browser google-chrome google-chrome-stable 2>/dev/null || true
           ffmpeg -version | head -1
+          google-chrome --version
           node --version
 
-      - name: Render frames (CDP screencast)
+      - name: Render frames
         env:
-          HTML: ${{ github.event.inputs.html || 'animasi-oyen.html' }}
-          DURATION: ${{ github.event.inputs.duration }}
+          HTML_FILE: ${{ github.event.inputs.html || 'animasi-oyen.html' }}
+          DURATION: ${{ github.event.inputs.duration || '10' }}
           FPS: ${{ github.event.inputs.fps || '30' }}
           WIDTH: ${{ github.event.inputs.width || '1080' }}
           HEIGHT: ${{ github.event.inputs.height || '1920' }}
+          OUT_DIR: frames
         run: |
-          set -e
-          CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable)
-          echo "chrome=$CHROME html=$HTML dur=$DURATION fps=$FPS ${WIDTH}x${HEIGHT}"
-          node scripts/render-2d.mjs \
-            --html "$HTML" \
-            --duration "$DURATION" \
-            --fps "$FPS" \
-            --width "$WIDTH" \
-            --height "$HEIGHT" \
-            --chrome "$CHROME" \
-            --out frames
-          ls frames | head
-          ls frames | wc -l
+          node scripts/render-2d.mjs
+          echo "jumlah frame: $(ls frames | wc -l)"
 
       - name: Encode MP4
         env:
           FPS: ${{ github.event.inputs.fps || '30' }}
           NAME: ${{ github.event.inputs.name || 'oyen' }}
         run: |
-          set -e
           mkdir -p output
           ffmpeg -y -framerate "$FPS" -i frames/frame_%05d.jpg \
             -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
             -movflags +faststart "output/$NAME.mp4"
           ls -lh output/
-          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 "output/$NAME.mp4"
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames \
+            -show_entries format=duration,size -of default=noprint_wrappers=1 "output/$NAME.mp4"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: render-2d-${{ github.event.inputs.name || 'oyen' }}
+          name: ${{ github.event.inputs.name || 'oyen' }}-mp4
           path: output/*.mp4
           retention-days: 7
           if-no-files-found: error
