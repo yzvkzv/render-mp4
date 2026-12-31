@@ -86,7 +86,7 @@ jobs:
         run: |
           set -e
           mkdir -p output
-          ffmpeg -y -framerate "$FPS" -i frames/frame_%05d.png \
+          ffmpeg -y -framerate "$FPS" -i frames/frame_%05d.jpg \
             -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
             -movflags +faststart "output/$NAME.mp4"
           ls -lh output/
