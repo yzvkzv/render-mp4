@@ -5,6 +5,10 @@ on:
     paths:
       - "animation/**"
       - ".github/workflows/test-2.5d-engine.yml"
+  pull_request:
+    paths:
+      - "animation/**"
+      - ".github/workflows/test-2.5d-engine.yml"
 permissions:
   contents: read
 jobs:
