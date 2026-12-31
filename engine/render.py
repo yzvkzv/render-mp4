@@ -13,8 +13,9 @@ def render_scene(scene,image,layers,target,cfg):
         if motion=="pan_left": x="iw/2-(iw/zoom/2)+on*0.22"
         elif motion=="pan_right": x="iw/2-(iw/zoom/2)-on*0.22"
         elif motion=="tilt_up": y="ih/2-(ih/zoom/2)+on*0.18"
-        z="min(zoom+0.00065,1.10)" if motion=="drift_forward" else "min(zoom+0.00045,1.075)"
-        vf=f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={fps},setsar=1,format=yuv420p"
+        z="min(zoom+0.00042,1.065)" if motion=="drift_forward" else "min(zoom+0.00030,1.045)"
+        # Gentle camera travel preserves full-body framing while adding cinematic movement.
+        vf=f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={fps},eq=saturation=1.08:contrast=1.035:brightness=0.008,setsar=1,format=yuv420p"
         cmd=["ffmpeg","-y","-loop","1","-i",str(image),"-vf",vf,"-t",str(dur),"-r",str(fps),"-an","-c:v","libx264","-preset","veryfast","-crf","20",str(target)]
     run(cmd)
 def assemble(scenes,narration,bed,out,target_duration=None):
