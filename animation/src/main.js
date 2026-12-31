@@ -10,7 +10,7 @@ app.canvas.setAttribute('aria-label','Animasi 2.5D Raka memancing di sungai');
 const root=new Container();app.stage.addChild(root);
 const far=new Container(),mid=new Container(),water=new Container(),props=new Container(),actor=new Container(),front=new Container(),fx=new Container();
 [root].forEach(x=>x.sortableChildren=true);
-for(const [i,l] of [far,mid,water,props,actor,front,fx].entries()){l.zIndex=i;root.addChild(l)}
+for(const [i,l] of [far,mid,water,front,props,actor,fx].entries()){l.zIndex=i;root.addChild(l)}
 
 function shape(parent,color,x,y,w,h,r=0){const g=new Graphics().roundRect(x,y,w,h,r).fill(color);parent.addChild(g);return g}
 function ellipse(parent,color,x,y,rx,ry){const g=new Graphics().ellipse(x,y,rx,ry).fill(color);parent.addChild(g);return g}
@@ -32,7 +32,7 @@ hill(front,'#54785b',[[0,830],[110,790],[220,820],[340,780],[440,815],[540,790]]
 for(let i=0;i<38;i++){const x=(i*71)%W,y=790+(i*37)%160;line(front,'#294d3f',2,[[x,y],[x-5,y-18-(i%9)],[x+2,y-30-(i%7)]])}
 
 // Raka's reusable articulated paper-doll rig.
-const rig=new Container();actor.addChild(rig);rig.position.set(345,690);
+const rig=new Container();actor.addChild(rig);rig.position.set(315,700);rig.scale.set(1.42);
 ellipse(rig,'#1d3330',0,145,62,13);
 const legs=new Container();rig.addChild(legs);
 const legA=line(legs,'#293b3c',23, [[-17,72],[-22,125],[-37,145]]);
@@ -74,14 +74,14 @@ app.ticker.add(ticker=>{
  const phase=t%12;const casting=phase>2&&phase<4.2,reeling=phase>7&&phase<9.4,jumping=phase>8.5&&phase<10.2;
  backArm.rotation=casting?-.75:reeling?-.38:Math.sin(t*1.8)*.06;
  frontArm.rotation=casting?-.95:reeling?-.65:Math.sin(t*1.5)*.05;
- rod.clear().moveTo(390,735).quadraticCurveTo(casting?500:460,casting?590:640,casting?500:475,casting?475:560).stroke({color:0x513c2c,width:7,cap:'round'});
- fishingLine.clear().moveTo(casting?500:475,casting?475:560).quadraticCurveTo(phase>4&&phase<7?420:460,560,phase>4&&phase<7?365:395,phase>4&&phase<7?610:625).stroke({color:0xf0e5c6,width:2});
+ rod.clear().moveTo(345,760).quadraticCurveTo(casting?455:420,casting?600:650,casting?455:435,casting?485:575).stroke({color:0x513c2c,width:7,cap:'round'});
+ fishingLine.clear().moveTo(casting?455:435,casting?485:575).quadraticCurveTo(phase>4&&phase<7?385:425,570,phase>4&&phase<7?330:365,phase>4&&phase<7?615:640).stroke({color:0xf0e5c6,width:2});
  fish.visible=jumping;
  fish.y=jumping?590-Math.sin((phase-8.5)/1.7*Math.PI)*125:610+Math.sin(t*2)*3;
  fish.rotation=jumping?-.25:0;
- ripples.forEach((r,i)=>{r.position.set(390+(i%2)*35,620+Math.sin(t+i)*8);r.scale.set(1+((t*.5+i*.2)%1)*.7);r.alpha=.55-((t*.5+i*.2)%1)*.5});
+ ripples.forEach((r,i)=>{r.position.set(365+(i%2)*35,645+Math.sin(t+i)*8);r.scale.set(1+((t*.5+i*.2)%1)*.7);r.alpha=.55-((t*.5+i*.2)%1)*.5});
  bucket.rotation=reeling?Math.sin(t*9)*.035:0;
- rig.y=690+(reeling?Math.sin(t*8)*3:0);
+ rig.y=700+(reeling?Math.sin(t*8)*3:0);
  status.textContent=jumping?'FISH JUMP / SPLASH':reeling?'REEL / LINE TENSION':casting?'CAST / LINE RELEASE':'IDLE / RIVER BREEZE';
 });
 window.addEventListener('resize',()=>{const host=document.querySelector('.stage-wrap');const scale=Math.min(host.clientWidth/W,host.clientHeight/H);app.renderer.resize(W,H);app.canvas.style.width='100%';app.canvas.style.height='100%';});
