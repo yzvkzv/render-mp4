@@ -22,3 +22,6 @@ jobs:
       - name: Verify OpenBone CLI
         working-directory: animation
         run: npm run openbone:help
+      - name: Build PixiJS 2.5D preview
+        working-directory: animation
+        run: npm run build
