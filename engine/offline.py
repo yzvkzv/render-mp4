@@ -63,7 +63,10 @@ def _draw_scene(path, idx, total, w=720, h=1280):
     d.ellipse((*pt(-42,-112),*pt(43,-32)),fill=skin)
     d.pieslice((*pt(-48,-125),*pt(47,-40)),180,360,fill=(32,35,32,255))
     d.ellipse((*pt(-23,-77),*pt(-15,-69)),fill=dark); d.ellipse((*pt(15,-77),*pt(23,-69)),fill=dark)
-    d.arc((*pt(-12,-72),*pt(13,-49)),10,160,fill=(110,55,45,255),width=3)
+    smile=(beat in (3,6,7))
+    d.arc((*pt(-15,-74),*pt(16,-47)),8,172,fill=(110,55,45,255),width=4 if smile else 2)
+    d.line((*pt(-31,5),*pt(-8,88)),fill=(79,126,158,190),width=max(2,int(3*scale)))
+    d.line((*pt(30,12),*pt(12,95)),fill=(18,55,91,170),width=max(2,int(3*scale)))
     # Fishing rod and line; actions evolve from preparing to casting and landing a fish.
     if beat==1: # baiting hook
         d.line((*pt(28,5),*pt(105,-35)),fill=(83,55,34,255),width=8)
@@ -100,7 +103,19 @@ def _draw_scene(path, idx, total, w=720, h=1280):
     for j in range(42):
         gx=(j*47)%W; gy=1080+(j*29)%170
         d.line((gx,gy,gx-8+(j%17),gy-30-(j%23)),fill=(47,99,62,220),width=3)
-    im=im.filter(ImageFilter.GaussianBlur(0.2))
+    # Painterly atmosphere: distant haze and varied water reflections.
+    haze=Image.new("RGBA",(W,H),(0,0,0,0)); hd=ImageDraw.Draw(haze,"RGBA")
+    hd.rectangle((0,500,W,760),fill=(220,232,196,24))
+    for j in range(95):
+        xx=(j*71+idx*37)%W; yy=735+(j*53)%500; ww=10+(j%7)*7
+        hd.line((xx,yy,xx+ww,yy-1),fill=(220,248,238,35+(j%4)*10),width=1+(j%3))
+    im=Image.alpha_composite(im.convert("RGBA"),haze)
+    vignette=Image.new("L",(W,H),0); vd=ImageDraw.Draw(vignette)
+    vd.ellipse((-130,-120,W+130,H+160),fill=185)
+    vignette=vignette.filter(ImageFilter.GaussianBlur(105))
+    shade=Image.new("RGBA",(W,H),(24,36,35,0)); shade.putalpha(Image.eval(vignette,lambda v: 70-int(v*0.28)))
+    im=Image.alpha_composite(im,shade).convert("RGB")
+    im=im.filter(ImageFilter.GaussianBlur(0.35))
     if (w,h)!=(W,H): im=im.resize((w,h),Image.Resampling.LANCZOS)
     im.save(path)
 
