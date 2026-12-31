@@ -1,74 +1,101 @@
-name: Render 2D Animation
+name: Render 2D (Oyen)
 
 on:
   workflow_dispatch:
     inputs:
-      scene:
-        description: 'Scene: solar / atoms / rain'
+      html:
+        description: 'File HTML di repo'
         required: true
-        default: 'solar'
+        default: 'animasi-oyen.html'
       duration:
-        description: 'Duration seconds'
-        required: true
-        default: '10'
+        description: 'Durasi detik (kosong = baca window.__DURATION__ dari HTML)'
+        required: false
+        default: ''
       fps:
         description: 'FPS'
         required: true
         default: '30'
       width:
-        description: 'Width'
+        description: 'Lebar'
         required: true
-        default: '1280'
+        default: '1080'
       height:
-        description: 'Height'
+        description: 'Tinggi'
         required: true
-        default: '720'
+        default: '1920'
+      name:
+        description: 'Nama output (tanpa .mp4)'
+        required: true
+        default: 'oyen'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/render-2d.yml'
+      - 'animasi-oyen.html'
+      - 'scripts/render-2d.mjs'
+
+concurrency:
+  group: render-2d-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.11'
+          node-version: '20'
 
-      - name: Install dependencies
+      - name: Install ffmpeg + Chromium
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install --quiet pillow numpy
+          sudo apt-get install -y -qq ffmpeg chromium-browser || sudo apt-get install -y -qq ffmpeg chromium
+          which chromium chromium-browser google-chrome google-chrome-stable 2>/dev/null || true
           ffmpeg -version | head -1
+          node --version
 
-      - name: Render frames
+      - name: Render frames (CDP screencast)
+        env:
+          HTML: ${{ github.event.inputs.html || 'animasi-oyen.html' }}
+          DURATION: ${{ github.event.inputs.duration }}
+          FPS: ${{ github.event.inputs.fps || '30' }}
+          WIDTH: ${{ github.event.inputs.width || '1080' }}
+          HEIGHT: ${{ github.event.inputs.height || '1920' }}
         run: |
-          python3 render2d.py \
-            --scene "${{ github.event.inputs.scene }}" \
-            --duration "${{ github.event.inputs.duration }}" \
-            --fps "${{ github.event.inputs.fps }}" \
-            --width "${{ github.event.inputs.width }}" \
-            --height "${{ github.event.inputs.height }}" \
+          set -e
+          CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome || command -v google-chrome-stable)
+          echo "chrome=$CHROME html=$HTML dur=$DURATION fps=$FPS ${WIDTH}x${HEIGHT}"
+          node scripts/render-2d.mjs \
+            --html "$HTML" \
+            --duration "$DURATION" \
+            --fps "$FPS" \
+            --width "$WIDTH" \
+            --height "$HEIGHT" \
+            --chrome "$CHROME" \
             --out frames
           ls frames | head
           ls frames | wc -l
 
       - name: Encode MP4
+        env:
+          FPS: ${{ github.event.inputs.fps || '30' }}
+          NAME: ${{ github.event.inputs.name || 'oyen' }}
         run: |
+          set -e
           mkdir -p output
-          ffmpeg -y -framerate "${{ github.event.inputs.fps }}" -i frames/frame_%05d.png \
+          ffmpeg -y -framerate "$FPS" -i frames/frame_%05d.png \
             -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
-            -movflags +faststart \
-            "output/${{ github.event.inputs.scene }}.mp4"
+            -movflags +faststart "output/$NAME.mp4"
           ls -lh output/
-          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "output/${{ github.event.inputs.scene }}.mp4"
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 "output/$NAME.mp4"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: render-2d-${{ github.event.inputs.scene }}
+          name: render-2d-${{ github.event.inputs.name || 'oyen' }}
           path: output/*.mp4
           retention-days: 7
+          if-no-files-found: error
