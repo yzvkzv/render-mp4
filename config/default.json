@@ -1,0 +1,6 @@
+{
+  "style": "cinematic anime 2.5D illustration, richly painted backgrounds, expressive original characters, detailed environment, filmic composition, atmospheric lighting",
+  "duration_seconds": 96, "scene_seconds": 8, "width": 1080, "height": 1920, "fps": 24,
+  "story_model": "gpt-4o-mini", "image_model": "gpt-image-1", "speech_model": "gpt-4o-mini-tts",
+  "speech_voice": "alloy", "image_quality": "medium", "image_size": "1024x1536", "max_retries": 3
+}
