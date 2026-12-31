@@ -17,7 +17,7 @@ def render_scene(scene,image,layers,target,cfg):
         vf=f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={w}x{h}:fps={fps},setsar=1,format=yuv420p"
         cmd=["ffmpeg","-y","-loop","1","-i",str(image),"-vf",vf,"-t",str(dur),"-r",str(fps),"-an","-c:v","libx264","-preset","veryfast","-crf","20",str(target)]
     run(cmd)
-def assemble(scenes,narration,bed,out):
+def assemble(scenes,narration,bed,out,target_duration=None):
     listing=out.parent/"video_concat.txt"; listing.write_text("".join(f"file '{p.resolve()}'\n" for p in scenes))
     silent=out.parent/"film_silent.mp4"
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listing),"-c","copy",str(silent)])
@@ -26,4 +26,7 @@ def assemble(scenes,narration,bed,out):
     inputs += ["-i",str(bed)]
     if narration and narration.exists(): filt="[2:a]volume=0.18[bed];[1:a]volume=1[voice];[voice][bed]amix=inputs=2:duration=longest:dropout_transition=2[a]"
     else: filt="[1:a]volume=0.22[a]"
-    run(["ffmpeg","-y",*inputs,"-filter_complex",filt,"-map","0:v","-map","[a]","-c:v","copy","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(out)])
+    cmd=["ffmpeg","-y",*inputs,"-filter_complex",filt,"-map","0:v","-map","[a]"]
+    if target_duration is not None: cmd += ["-t",str(target_duration)]
+    cmd += ["-c:v","copy","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",str(out)]
+    run(cmd)
