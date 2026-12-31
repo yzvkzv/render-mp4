@@ -1,0 +1,112 @@
+name: Render 2D Animation Fast
+
+on:
+  workflow_dispatch:
+    inputs:
+      html_file:
+        description: "Path file HTML animasi 2D (punya window.seekTo)"
+        required: true
+        default: "animasi-oyen.html"
+      duration:
+        description: "Durasi detik"
+        required: true
+        default: "10"
+      fps:
+        description: "FPS"
+        required: true
+        default: "24"
+      audio_file:
+        description: "Opsional: path audio di repo (kosongkan jika tanpa audio)"
+        required: false
+        default: ""
+      gdrive_folder_id:
+        description: "Opsional: folder ID Google Drive"
+        required: false
+        default: ""
+  # Langsung render otomatis saat file animasi/workflow berubah di main
+  push:
+    branches: [main]
+    paths:
+      - "animasi-oyen.html"
+      - "scripts/render-2d.mjs"
+      - ".github/workflows/render-2d.yml"
+
+concurrency:
+  group: render-2d-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render-2d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HTML_FILE: ${{ inputs.html_file || 'animasi-oyen.html' }}
+      DURATION: ${{ inputs.duration || '10' }}
+      FPS: ${{ inputs.fps || '24' }}
+      AUDIO_FILE: ${{ inputs.audio_file || '' }}
+      GDRIVE_FOLDER_ID: ${{ inputs.gdrive_folder_id || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Node 22 dari toolcache runner (cepat, tanpa cache npm).
+      # Chrome + ffmpeg sudah bawaan ubuntu-latest: tidak perlu
+      # apt-get, npm install, atau download Playwright sama sekali.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Render frames via Chrome bawaan (4 tab paralel)
+        run: node scripts/render-2d.mjs
+
+      - name: Encode MP4 dengan FFmpeg bawaan
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ -n "$AUDIO_FILE" ] && [ -f "$AUDIO_FILE" ]; then
+            AUDIO=(-i "$AUDIO_FILE")
+          else
+            AUDIO=(-f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100)
+          fi
+          ffmpeg -y -framerate "$FPS" -i frames/frame_%05d.jpg "${AUDIO[@]}" \
+            -t "$DURATION" \
+            -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p \
+            -c:a aac -b:a 128k -shortest -movflags +faststart out/animasi-2d.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 out/animasi-2d.mp4
+          echo "### Render selesai" >> "$GITHUB_STEP_SUMMARY"
+          echo "File: animasi-2d.mp4 (${DURATION} detik, ${FPS} fps) — unduh dari Artifacts di bawah." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: animasi-2d-mp4
+          path: out/animasi-2d.mp4
+          retention-days: 14
+
+      - name: Cek secret Drive
+        id: drive-check
+        env:
+          RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          if [ -n "$RCLONE_CONFIG" ]; then echo "available=true" >> "$GITHUB_OUTPUT";
+          else echo "available=false" >> "$GITHUB_OUTPUT"; echo "Secret RCLONE_CONFIG belum diset, upload Drive dilewati (hasil tetap ada di Artifacts)."; fi
+
+      - name: Upload ke Google Drive (opsional)
+        if: steps.drive-check.outputs.available == 'true'
+        env:
+          RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
+        shell: bash
+        run: |
+          curl -s https://rclone.org/install.sh | sudo bash >/dev/null
+          mkdir -p ~/.config/rclone
+          printf "%s" "$RCLONE_CONFIG" > ~/.config/rclone/rclone.conf
+          REMOTE=$(head -n 1 ~/.config/rclone/rclone.conf | tr -d '[]')
+          if [ -n "$GDRIVE_FOLDER_ID" ]; then
+            rclone copy out/animasi-2d.mp4 "${REMOTE}:" --drive-root-folder-id "$GDRIVE_FOLDER_ID" --progress
+          else
+            rclone copy out/animasi-2d.mp4 "${REMOTE}:Animasi2D/" --progress
+          fi
