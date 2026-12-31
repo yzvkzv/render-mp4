@@ -135,6 +135,6 @@ def create_offline_voice(scenes_dir, scenes, output, custom_voice_dir=None):
             return None
     if not files: return None
     listing=Path(output).parent/"voice_concat.txt"
-    listing.write_text("".join(f"file '{p.resolve()}'\\n" for p in files))
+    listing.write_text("".join(f"file '{p.resolve()}\n" for p in files))
     subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(listing),"-ar","24000","-ac","1",str(output)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT)
     return output
