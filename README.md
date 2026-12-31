@@ -1,43 +1,36 @@
 # 2.5D Anime Film Studio
 
-Automated GitHub Actions pipeline for creating short vertical anime films.
+A GitHub Actions pipeline for short vertical anime-style films, with a **default offline mode that requires no API key**.
 
-## Default production profile
-- Anime cinematic 2.5D
-- 9:16 vertical, 1080×1920, 24 fps
-- 96-second default (configurable from 60 to 180 seconds)
-- Story planning → scene keyframes → Indonesian/English narration → optional subject cut-outs for parallax → original ambient bed → MP4
+## Run without an API key (recommended)
 
-## Setup
-1. Open repository **Settings → Secrets and variables → Actions**.
-2. Add repository secret `OPENAI_API_KEY`. Image and speech generation are paid API operations.
-3. Open **Actions → Generate 2.5D Anime Film → Run workflow**.
-4. Enter a story prompt or leave it blank to use `input/story.txt`.
-5. Select runtime and narration language.
-6. Download `anime-film-mp4` from the workflow run's Artifacts section.
+1. Open **Actions → Generate 2.5D Anime Film (No API Key)**.
+2. Select **Run workflow**.
+3. Keep **Mode = offline**.
+4. Enter a story or leave it blank to use `input/story.txt`.
+5. Select the runtime (60–180 seconds) and language.
+6. Wait for the workflow to finish, then download `anime-film-mp4` from the run's Artifacts section.
 
-## Local run
-Requires Python 3.11+, FFmpeg and an OpenAI API key.
+Offline mode uses original procedural anime-style illustrations drawn locally with Pillow, FFmpeg camera movement and composition, a locally synthesized ambient soundtrack, and eSpeak NG narration when an Indonesian voice is available. It does not contact OpenAI or require secrets.
 
-```bash
-pip install -r requirements.txt
-export OPENAI_API_KEY="your-key"
-python -m engine.pipeline --story-file input/story.txt --duration 96 --language Indonesian
-```
+## Optional OpenAI mode
 
-Optional stronger parallax cut-outs: `pip install 'rembg[cpu]'`. Without it, the renderer applies animated camera moves to each keyframe.
-
-## Structure
-- `.github/workflows/generate-film.yml`: manual film production workflow
-- `config/default.json`: models, style, dimensions, timing
-- `input/story.txt`: starter story and character bible
-- `engine/story.py`: screenplay and scene plan
-- `engine/assets.py`: AI image and speech generation
-- `engine/parallax.py`: optional foreground/background separation
-- `engine/render.py`: FFmpeg 2.5D camera/parallax render and final assembly
-- `engine/audio.py`: original generated ambient bed and narration assembly
+Choose **Mode = openai** only if you have an OpenAI API key and API billing enabled. Add `OPENAI_API_KEY` under repository **Settings → Secrets and variables → Actions**. This mode uses OpenAI for screenplay, image, and speech generation.
 
 ## Technical scope
-This is image-based 2.5D motion: layered foreground/background when the optional cut-out model works, plus camera push/pan and compositing. It is not full character rigging, frame-by-frame animation, or generated motion video. Character consistency is guided by a persistent character bible, but image models may still vary details. The GitHub-hosted runner is CPU-based and rendering may take time.
 
-The workflow stores the final MP4 as a private-to-the-run GitHub Actions artifact for 14 days; it does not publish the film publicly.
+- 9:16 vertical, 1080×1920 output, 24 fps.
+- 60–180 second runtime.
+- Offline visual output is a sequence of original illustrated keyframes with animated camera moves and compositing. It is not frame-by-frame character animation or AI-generated video.
+- Offline speech depends on the availability of an Indonesian eSpeak NG voice on the runner; if unavailable, the film still renders with ambient audio.
+- The MP4 is stored as a GitHub Actions artifact for 14 days; it is not published publicly.
+
+## Structure
+
+- `.github/workflows/generate-film.yml`: offline-first production workflow
+- `engine/offline.py`: API-free story, illustration and local narration
+- `engine/pipeline.py`: production orchestration
+- `engine/render.py`: FFmpeg camera motion and MP4 assembly
+- `engine/audio.py`: ambient audio and narration assembly
+- `input/story.txt`: starter story
+- `config/default.json`: render profile
