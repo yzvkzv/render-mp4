@@ -1,0 +1,74 @@
+name: Render 2D Animation
+
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: 'Scene: solar / atoms / rain'
+        required: true
+        default: 'solar'
+      duration:
+        description: 'Duration seconds'
+        required: true
+        default: '10'
+      fps:
+        description: 'FPS'
+        required: true
+        default: '30'
+      width:
+        description: 'Width'
+        required: true
+        default: '1280'
+      height:
+        description: 'Height'
+        required: true
+        default: '720'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install --quiet pillow numpy
+          ffmpeg -version | head -1
+
+      - name: Render frames
+        run: |
+          python3 render2d.py \
+            --scene "${{ github.event.inputs.scene }}" \
+            --duration "${{ github.event.inputs.duration }}" \
+            --fps "${{ github.event.inputs.fps }}" \
+            --width "${{ github.event.inputs.width }}" \
+            --height "${{ github.event.inputs.height }}" \
+            --out frames
+          ls frames | head
+          ls frames | wc -l
+
+      - name: Encode MP4
+        run: |
+          mkdir -p output
+          ffmpeg -y -framerate "${{ github.event.inputs.fps }}" -i frames/frame_%05d.png \
+            -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
+            -movflags +faststart \
+            "output/${{ github.event.inputs.scene }}.mp4"
+          ls -lh output/
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "output/${{ github.event.inputs.scene }}.mp4"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-2d-${{ github.event.inputs.scene }}
+          path: output/*.mp4
+          retention-days: 7
