@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       story:
-        description: Story idea (leave blank for bundled default)
+        description: Story idea (leave blank for input/story.txt)
         required: false
         type: string
       duration:
@@ -30,25 +30,22 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Extract source bundle
+      - name: Install FFmpeg and Python packages
         run: |
-          unzip -q 2.5d-animation-film-studio.zip
-          cd 2.5d-animation-film-studio
           sudo apt-get update
           sudo apt-get install -y ffmpeg
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install 'rembg[cpu]' || echo "Optional rembg unavailable; using camera-motion fallback."
-      - name: Check API key
+      - name: Validate API key
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ -z "$OPENAI_API_KEY" ]; then
-            echo "Add OPENAI_API_KEY in Settings > Secrets and variables > Actions."
+            echo "Missing OPENAI_API_KEY. Add it in Settings > Secrets and variables > Actions."
             exit 1
           fi
-      - name: Generate film
-        working-directory: 2.5d-animation-film-studio
+      - name: Generate screenplay, visuals, narration and MP4
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           STORY_INPUT: ${{ inputs.story }}
@@ -61,7 +58,6 @@ jobs:
             python -m engine.pipeline --story-file input/story.txt --duration "$FILM_DURATION" --language "$FILM_LANGUAGE"
           fi
       - name: Verify MP4
-        working-directory: 2.5d-animation-film-studio
         run: |
           test -s output/film.mp4
           ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/film.mp4
@@ -69,8 +65,8 @@ jobs:
         with:
           name: anime-film-mp4
           path: |
-            2.5d-animation-film-studio/output/film.mp4
-            2.5d-animation-film-studio/output/screenplay.json
-            2.5d-animation-film-studio/output/narration.wav
+            output/film.mp4
+            output/screenplay.json
+            output/narration.wav
           if-no-files-found: error
           retention-days: 14
