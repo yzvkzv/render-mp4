@@ -1,4 +1,4 @@
-name: Generate 2.5D Anime Film
+name: Generate 2.5D Anime Film (No API Key)
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: false
         type: string
       duration:
-        description: Target runtime in seconds (60 seconds for this short film)
+        description: Target runtime in seconds
         required: true
         default: "60"
         type: choice
@@ -18,6 +18,12 @@ on:
         default: Indonesian
         type: choice
         options: [Indonesian, English]
+      mode:
+        description: Offline mode needs no API key; OpenAI mode requires a paid API key
+        required: true
+        default: offline
+        type: choice
+        options: [offline, openai]
 permissions:
   contents: read
 jobs:
@@ -30,19 +36,19 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install FFmpeg and Python packages
+      - name: Install rendering tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg espeak-ng
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install 'rembg[cpu]' || echo "Optional rembg unavailable; using camera-motion fallback."
-      - name: Validate API key
+      - name: Check selected mode
+        if: inputs.mode == 'openai'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ -z "$OPENAI_API_KEY" ]; then
-            echo "Missing OPENAI_API_KEY. Add it in Settings > Secrets and variables > Actions."
+            echo "OpenAI mode requires OPENAI_API_KEY. Select offline mode to run without a key."
             exit 1
           fi
       - name: Generate screenplay, visuals, narration and MP4
@@ -51,11 +57,12 @@ jobs:
           STORY_INPUT: ${{ inputs.story }}
           FILM_DURATION: ${{ inputs.duration }}
           FILM_LANGUAGE: ${{ inputs.language }}
+          FILM_MODE: ${{ inputs.mode }}
         run: |
           if [ -n "$STORY_INPUT" ]; then
-            python -m engine.pipeline --story "$STORY_INPUT" --duration "$FILM_DURATION" --language "$FILM_LANGUAGE"
+            python -m engine.pipeline --story "$STORY_INPUT" --duration "$FILM_DURATION" --language "$FILM_LANGUAGE" --mode "$FILM_MODE"
           else
-            python -m engine.pipeline --story-file input/story.txt --duration "$FILM_DURATION" --language "$FILM_LANGUAGE"
+            python -m engine.pipeline --story-file input/story.txt --duration "$FILM_DURATION" --language "$FILM_LANGUAGE" --mode "$FILM_MODE"
           fi
       - name: Verify MP4
         run: |
