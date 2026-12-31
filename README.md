@@ -34,3 +34,15 @@ Choose **Mode = openai** only if you have an OpenAI API key and API billing enab
 - `engine/audio.py`: ambient audio and narration assembly
 - `input/story.txt`: starter story
 - `config/default.json`: render profile
+
+
+## Natural Indonesian female + male dialogue (free manual TTS)
+
+Generate character voices with the free Text-2-Speech Indonesian voice page:
+https://text-2-speech.com/voices/indonesian.html
+
+This is a manual voice generator, not an official developer API. Generate each character's lines using the female or male voice, then combine the dialogue for each scene into one audio clip in the correct speaking order. Save clips as `input/voice/scene_001.wav`, `input/voice/scene_002.mp3`, and so on. WAV, MP3, M4A and OGG are supported.
+
+Upload the `voice` folder into `input/` on the repository's `main` branch, then run the workflow in **offline** mode. Custom clips replace the default eSpeak narration for their scenes; scenes without custom clips use the local Indonesian eSpeak voice when available. The workflow converts and combines the clips into the film soundtrack.
+
+Because Text-2-Speech does not expose a supported API key/API endpoint, the workflow uses downloaded audio files. It does not scrape or automate the website.
