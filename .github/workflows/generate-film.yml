@@ -7,9 +7,9 @@ on:
         required: false
         type: string
       duration:
-        description: Target runtime in seconds
+        description: Target runtime in seconds (60 seconds for this short film)
         required: true
-        default: "96"
+        default: "60"
         type: choice
         options: ["60", "72", "96", "120", "150", "180"]
       language:
