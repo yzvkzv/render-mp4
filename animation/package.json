@@ -1,0 +1,12 @@
+{
+  "name": "render-mp4-2d5d-engine",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Isolated toolchain pilot for the hybrid 2.5D animation renderer",
+  "scripts": {
+    "openbone:help": "openbone --help"
+  },
+  "devDependencies": {
+    "openbone": "0.6.2"
+  }
+}
