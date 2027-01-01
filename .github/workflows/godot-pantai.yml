@@ -1,0 +1,52 @@
+name: Godot Pantai Raka Sinta 1 Menit
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/godot-pantai.yml", "godot-pantai/**"]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        seg:
+          - {name: seg1, mulai: "0", akhir: "10"}
+          - {name: seg2, mulai: "10", akhir: "20"}
+          - {name: seg3, mulai: "20", akhir: "30"}
+          - {name: seg4, mulai: "30", akhir: "40"}
+          - {name: seg5, mulai: "40", akhir: "50"}
+          - {name: seg6, mulai: "50", akhir: "60"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unduh Godot 4.8 resmi
+        run: |
+          curl -sL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip && chmod +x Godot_v4.8-stable_linux.x86_64
+          ./Godot_v4.8-stable_linux.x86_64 --headless --version
+      - name: Pasang Xvfb dan ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri > /dev/null
+      - name: Render segmen ${{ matrix.seg.name }}
+        run: |
+          cd godot-pantai
+          time xvfb-run -a -s "-screen 0 1280x1400x24" ../Godot_v4.8-stable_linux.x86_64 --path . --rendering-driver opengl3 --resolution 720x1280 --write-movie ${{ matrix.seg.name }}.avi --fixed-fps 24 -- --mulai=${{ matrix.seg.mulai }} --akhir=${{ matrix.seg.akhir }}
+          ffmpeg -y -v error -i ${{ matrix.seg.name }}.avi -c:v libx264 -preset medium -crf 17 -maxrate 8M -bufsize 16M -pix_fmt yuv420p -an ${{ matrix.seg.name }}.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 ${{ matrix.seg.name }}.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: "pantai-${{ matrix.seg.name }}", path: "godot-pantai/${{ matrix.seg.name }}.mp4"}
+  gabung:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: "pantai-seg*", merge-multiple: true}
+      - name: Pasang ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Gabung jadi MP4 final 60 detik
+        run: |
+          printf "file 'seg1.mp4'\nfile 'seg2.mp4'\nfile 'seg3.mp4'\nfile 'seg4.mp4'\nfile 'seg5.mp4'\nfile 'seg6.mp4'\n" > daftar.txt
+          ffmpeg -y -v error -f concat -safe 0 -i daftar.txt -c copy pantai-raka-sinta-1menit.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration,size -of default=nw=1 pantai-raka-sinta-1menit.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: pantai-raka-sinta-final, path: pantai-raka-sinta-1menit.mp4}
