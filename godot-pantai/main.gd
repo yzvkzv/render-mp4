@@ -86,15 +86,25 @@ func kelapa(pos: Vector3, skala: float, miring: float) -> void:
 	var p := Node3D.new()
 	p.position = pos
 	add_child(p)
-	var x := 0.0
-	var y := 0.0
-	for i in range(6):
-		var seg := silinder(p, Vector3(x, y + 0.55 * skala, 0), 0.13 * skala, 0.17 * skala, 1.15 * skala, Color(0.52, 0.38, 0.24))
-		seg.rotation.z = miring * (0.07 + i * 0.03)
-		x += miring * (0.08 + i * 0.035) * skala
-		y += 1.02 * skala
+	# Batang mengikuti kurva kuadrat halus: banyak segmen pendek yang
+	# berpusat tepat di garis kurva dan searah garis singgungnya, jadi
+	# lengkungannya wajar dan tidak terlihat patah/zigzag.
+	var tinggi_batang := 6.1 * skala
+	var lengkung := 1.05 * skala
+	var jumlah_segmen := 18
+	var titik_sebelum := Vector3.ZERO
+	for i in range(1, jumlah_segmen + 1):
+		var u := float(i) / float(jumlah_segmen)
+		var titik := Vector3(miring * lengkung * u * u, tinggi_batang * u, 0)
+		var arah := titik - titik_sebelum
+		var u_tengah := (float(i) - 0.5) / float(jumlah_segmen)
+		var r_bawah := lerpf(0.19, 0.125, u_tengah) * skala
+		var r_atas := lerpf(0.19, 0.125, u) * skala
+		var seg := silinder(p, (titik + titik_sebelum) * 0.5, r_atas, r_bawah, arah.length() * 1.35, Color(0.52, 0.38, 0.24))
+		seg.rotation.z = -atan2(arah.x, arah.y)
+		titik_sebelum = titik
 	var mahkota := Node3D.new()
-	mahkota.position = Vector3(x, y + 0.25 * skala, 0)
+	mahkota.position = titik_sebelum + Vector3(0, 0.25 * skala, 0)
 	p.add_child(mahkota)
 	for i in range(9):
 		var sudut := TAU * float(i) / 9.0
