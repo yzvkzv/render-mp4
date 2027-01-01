@@ -1,0 +1,43 @@
+name: Godot Render Bukti
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/godot-render.yml", "godot-uji/**"]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seg: [{name: seg1, start: "0.0", end: "5.0"}, {name: seg2, start: "5.0", end: "10.0"}]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unduh Godot 4.8 resmi
+        run: |
+          curl -sL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip && chmod +x Godot_v4.8-stable_linux.x86_64
+          ./Godot_v4.8-stable_linux.x86_64 --headless --version
+      - name: Pasang Xvfb dan ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri > /dev/null
+      - name: Render segmen ${{ matrix.seg.name }}
+        run: |
+          cd godot-uji
+          sed -i "s/const DURASI := 10.0/const DURASI := ${{ matrix.seg.end }}/; s/var t := 0.0/var t := ${{ matrix.seg.start }}/" main.gd
+          time xvfb-run -a -s "-screen 0 1280x1400x24" ../Godot_v4.8-stable_linux.x86_64 --path . --rendering-driver opengl3 --resolution 720x1280 --write-movie ${{ matrix.seg.name }}.avi --fixed-fps 24
+          ffmpeg -y -v error -i ${{ matrix.seg.name }}.avi -c:v libx264 -preset medium -crf 17 -maxrate 8M -bufsize 16M -pix_fmt yuv420p ${{ matrix.seg.name }}.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=nw=1 ${{ matrix.seg.name }}.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: "godot-${{ matrix.seg.name }}", path: "godot-uji/${{ matrix.seg.name }}.mp4"}
+  gabung:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: "godot-seg*", merge-multiple: true}
+      - name: Gabung jadi MP4 final
+        run: |
+          printf "file 'seg1.mp4'\nfile 'seg2.mp4'\n" > daftar.txt
+          ffmpeg -y -v error -f concat -safe 0 -i daftar.txt -c copy godot-github-10detik.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration,size -of default=nw=1 godot-github-10detik.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: godot-github-final, path: godot-github-10detik.mp4}
