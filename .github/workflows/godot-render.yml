@@ -34,6 +34,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {pattern: "godot-seg*", merge-multiple: true}
+      - name: Pasang ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
       - name: Gabung jadi MP4 final
         run: |
           printf "file 'seg1.mp4'\nfile 'seg2.mp4'\n" > daftar.txt
