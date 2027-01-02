@@ -1,0 +1,31 @@
+name: Test 2.5D Animation Engine
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "animation/**"
+      - ".github/workflows/test-2.5d-engine.yml"
+  pull_request:
+    paths:
+      - "animation/**"
+      - ".github/workflows/test-2.5d-engine.yml"
+permissions:
+  contents: read
+jobs:
+  openbone-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install animation tooling
+        working-directory: animation
+        run: npm install --no-audit --no-fund
+      - name: Verify OpenBone CLI
+        working-directory: animation
+        run: npm run openbone:help
+      - name: Build PixiJS 2.5D preview
+        working-directory: animation
+        run: npm run build

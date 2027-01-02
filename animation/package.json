@@ -1,0 +1,18 @@
+{
+  "name": "render-mp4-2d5d-engine",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Isolated PixiJS 2.5D animation preview and OpenBone character rig toolchain",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "openbone:help": "openbone --help"
+  },
+  "dependencies": {
+    "pixi.js": "8.6.6"
+  },
+  "devDependencies": {
+    "openbone": "0.6.2",
+    "vite": "6.1.0"
+  }
+}
